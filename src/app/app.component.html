@@ -1,0 +1,360 @@
+<div class="quiz-container">
+  <div class="modal-overlay" *ngIf="showStartModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">დაიწყეთ ცდა</h2>
+        <button class="modal-close" (click)="cancelStart()">✕</button>
+      </div>
+      <div class="modal-body">
+        <h3 class="modal-section-title">Time limit</h3>
+        <p>
+          Your attempt will have a time limit of 20 წუთი. When you start,
+          the timer will begin to count down and cannot be paused. You must
+          finish your attempt before it expires. Are you sure you wish to
+          start now?
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-modal-start" (click)="confirmStart()">დაიწყეთ ცდა</button>
+        <button class="btn-modal-cancel" (click)="cancelStart()">გაუქმება</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal-overlay" *ngIf="showSubmitModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title-light">Submit all your answers and finish?</h2>
+        <button class="modal-close" (click)="cancelSubmit()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-warning-text">
+          გაგზავნის შემდეგ პასუხებს ვეღარ შეცვლით
+        </p>
+        <div class="modal-unanswered" *ngIf="getUnansweredCount() > 0">
+          Questions without a response: {{ getUnansweredCount() }}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-modal-cancel" (click)="cancelSubmit()">გაუქმება</button>
+        <button class="btn-modal-confirm" (click)="confirmSubmit()">წარადგინე და დაასრულე</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="navbar-brand" (click)="restartTest()" style="cursor: pointer;">
+        <h1>English Tests</h1>
+      </div>
+      <div class="navbar-menu">
+        <button
+          *ngFor="let subject of subjects"
+          class="subject-btn"
+          [class.active]="selectedSubject === subject.code"
+          (click)="selectSubject(subject.code)">
+          <span>{{ subject.name }}</span>
+        </button>
+
+        <div class="dropdown" *ngIf="selectedSubject" [class.active]="dropdownOpen">
+          <button class="dropdown-toggle" (click)="toggleDropdown()">
+            <span>{{ selectedLevel ? selectedLevel : 'Level' }}</span>
+            <span class="dropdown-arrow">▼</span>
+          </button>
+          <div class="dropdown-menu" *ngIf="dropdownOpen">
+            <a
+              *ngFor="let level of levels"
+              class="dropdown-item"
+              [class.selected]="selectedLevel === level.code"
+              (click)="selectLevel(level.code)">
+              {{ level.code }} - {{ level.name }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Home Page -->
+  <div class="home-page" *ngIf="!selectedSubject || !selectedLevel">
+    <div class="home-content">
+      <h1>Test-English</h1>
+      <p class="home-tagline">Take your learning with you!</p>
+      <p class="subtitle">Grammar lessons with exercises and clear explanations, grammar charts,
+        reading tests, writing lessons, instant marking, answer feedback, and much more!</p>
+
+      <div class="subjects-grid">
+        <div
+          *ngFor="let subject of subjects"
+          class="subject-card"
+          (click)="selectSubject(subject.code)">
+          <div class="subject-icon-large">{{ subject.icon }}</div>
+          <h3>{{ subject.name }}</h3>
+          <p class="subject-info">6 levels • 5 questions each</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="header" *ngIf="!showResult && selectedSubject && selectedLevel">
+    <div class="header-title">
+      <h2>{{ currentSubjectName }} - {{ selectedLevel }} • {{ questions.length }} Questions</h2>
+    </div>
+
+    <!-- Timer (Exams only) -->
+    <div class="timer-display" *ngIf="timerActive" [class.timer-warning]="isTimerWarning()">
+      ⏱ {{ getTimerDisplay() }}
+    </div>
+
+    <!-- Finish button — opens submit modal -->
+    <button class="btn-submit" (click)="openSubmitModal()">
+      დაასრულეთ ცდა...
+    </button>
+  </div>
+
+
+  <div class="main-content desktop-layout" *ngIf="!showResult && selectedSubject && selectedLevel">
+
+    <!-- Left Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h3>კითხვა {{ currentQuestionIndex + 1 }}</h3>
+      </div>
+      <div class="questions-list">
+        <div
+          *ngFor="let question of questions; let i = index"
+          class="question-item"
+          [class.active]="i === currentQuestionIndex"
+          [class.answered]="isAnswered(i)"
+          (click)="selectQuestion(i)">
+          <div class="question-item-header">
+            <span class="question-label">კითხვა {{ i + 1 }}</span>
+            <span class="question-status" [class.answered-status]="isAnswered(i)">
+              {{ getQuestionStatus(i) }}
+            </span>
+          </div>
+          <div class="question-item-footer">
+            <span class="question-category"></span>
+            <span class="question-points">{{ question.points.toFixed(2) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Content — single question view -->
+    <div class="content">
+      <div class="question-box">
+        <h2 class="question-title">{{ currentQuestion.question }}</h2>
+        <div class="options-list">
+          <label
+            *ngFor="let option of currentQuestion.options; let i = index"
+            class="option-item"
+            [class.selected]="currentQuestion.selectedAnswer === i">
+            <input
+              type="radio"
+              [name]="'question-' + currentQuestion.id"
+              [value]="i"
+              [checked]="currentQuestion.selectedAnswer === i"
+              (change)="selectAnswer(i)">
+            <span class="option-text">{{ option }}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="mobile-layout" *ngIf="!showResult && selectedSubject && selectedLevel">
+    <div class="mobile-questions-list">
+      <div
+        *ngFor="let question of questions; let i = index"
+        class="mobile-question-card"
+        [class.mobile-answered]="isAnswered(i)">
+
+        <div class="mobile-question-header">
+          <span class="mobile-q-number">კითხვა {{ i + 1 }}</span>
+          <span class="mobile-q-points">{{ question.points.toFixed(2) }} ქულა</span>
+          <span class="mobile-q-status" [class.mobile-answered-status]="isAnswered(i)">
+            {{ getQuestionStatus(i) }}
+          </span>
+        </div>
+
+        <p class="mobile-question-text">{{ question.question }}</p>
+
+        <div class="mobile-options-list">
+          <label
+            *ngFor="let option of question.options; let j = index"
+            class="mobile-option-item"
+            [class.mobile-selected]="question.selectedAnswer === j">
+            <input
+              type="radio"
+              [name]="'mobile-q-' + question.id + '-' + i"
+              [value]="j"
+              [checked]="question.selectedAnswer === j"
+              (change)="selectQuestion(i); selectAnswer(j)">
+            <span class="option-text">{{ option }}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+ 
+  <div *ngIf="showResult" class="results-page">
+    <div class="results-container">
+
+      <div class="action-buttons">
+        <button class="btn-retry" (click)="retryCurrentLevel()">
+          ტესტირების ხელახალი მცდელობა
+        </button>
+        <button class="btn-back" (click)="restartTest()">
+          დონის შეცვლა
+        </button>
+      </div>
+
+      <div class="stats-summary">
+        <p class="stat-item">საგანი: {{ currentSubjectName }}</p>
+        <p class="stat-item" *ngIf="selectedLevel">დონე: {{ selectedLevel }}</p>
+        <p class="stat-item">კითხვების რაოდენობა: {{ questions.length }}</p>
+      </div>
+
+      <div class="total-score">
+        ბოლო ცდა: {{ score.toFixed(2) }} / {{ getTotalPoints().toFixed(2) }}.
+      </div>
+
+      <h2 class="attempts-title">თქვენი წინა მცდელობების შეჯამება</h2>
+
+      <div class="attempts-grid">
+        <div class="attempt-card">
+          <h3 class="attempt-number">1 ცდა</h3>
+          <table class="attempt-table">
+            <tbody>
+              <tr>
+                <td class="label-cell">მდგომარეობა</td>
+                <td class="value-cell">დასრულებული</td>
+              </tr>
+              <tr>
+                <td class="label-cell">დაწყებულია</td>
+                <td class="value-cell">ორშაბათი, თებერვალი {{ getStartDate() }}</td>
+              </tr>
+              <tr>
+                <td class="label-cell">დასრულებულია</td>
+                <td class="value-cell">ორშაბათი, თებერვალი {{ getCurrentDate() }}</td>
+              </tr>
+              <tr>
+                <td class="label-cell">გამოყენებული დრო</td>
+                <td class="value-cell">{{ getElapsedTime() }}</td>
+              </tr>
+              <tr>
+                <td class="label-cell">შეფასებები</td>
+                <td class="value-cell">{{ score.toFixed(2) }}/{{ getTotalPoints().toFixed(2) }}</td>
+              </tr>
+              <tr>
+                <td class="label-cell">ნიშანი</td>
+                <td class="value-cell">
+                  <strong>{{ score.toFixed(2) }} out of {{ getTotalPoints().toFixed(2) }}
+                    ({{ getScorePercentage().toFixed(2) }}%)</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-overlay" *ngIf="showHistoryModal">
+  <div class="modal-box modal-box-wide">
+    <div class="modal-header">
+      <h2 class="modal-title-light">📊 ჩემი ისტორია</h2>
+      <button class="modal-close" (click)="toggleHistoryModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div *ngIf="attemptHistory.length === 0" style="text-align:center; padding: 20px; color: #888;">
+        ჯერ არ გაქვს გაკეთებული ტესტი
+      </div>
+
+      <div *ngIf="attemptHistory.length > 0">
+        <div *ngFor="let attempt of attemptHistory; let i = index" class="history-card">
+          <div class="history-card-header">
+            <span class="history-index">#{{ i + 1 }}</span>
+            <span class="history-subject">{{ attempt.subjectName }} — {{ attempt.level }}</span>
+            <span class="history-score"
+                  [style.color]="attempt.percentage >= 70 ? '#22c55e' : attempt.percentage >= 50 ? '#f59e0b' : '#ef4444'">
+              {{ attempt.score.toFixed(2) }} / {{ attempt.totalPoints.toFixed(2) }}
+              ({{ attempt.percentage.toFixed(1) }}%)
+            </span>
+          </div>
+          <div class="history-card-body">
+            <span>🕐 {{ attempt.endTime }}</span>
+            <span>⏱ {{ getHistoryElapsedTime(attempt.elapsedSeconds) }}</span>
+            <span>❓ {{ attempt.questionsCount }} კითხვა</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" (click)="toggleHistoryModal()">დახურვა</button>
+      <button class="btn-modal-confirm"
+              *ngIf="attemptHistory.length > 0"
+              (click)="clearHistory()"
+              style="background: #ef4444;">
+        🗑 ისტორიის წაშლა
+      </button>
+    </div>
+  </div>
+</div>
+
+
+
+
+<button class="subject-btn history-btn" (click)="toggleHistoryModal()">
+  📊 ისტორია
+  <span class="history-badge" *ngIf="attemptHistory.length > 0">{{ attemptHistory.length }}</span>
+</button>
+<br>
+<br>
+      <h2 class="attempts-title">კითხვების განხილვა</h2>
+
+      <div class="questions-review">
+        <div
+          *ngFor="let question of questions; let i = index"
+          class="review-question"
+          [class.correct-answer]="isCorrectAnswer(i)"
+          [class.wrong-answer]="!isCorrectAnswer(i) && isAnswered(i)">
+
+          <div class="review-header">
+            <h3>კითხვა {{ i + 1 }}
+              <span class="review-status"
+                    [class.status-correct]="isCorrectAnswer(i)"
+                    [class.status-wrong]="!isCorrectAnswer(i) && isAnswered(i)">
+                {{ isCorrectAnswer(i) ? '✓ სწორი' : '✗ არასწორი' }}
+              </span>
+            </h3>
+            <span class="review-points">{{ question.points.toFixed(2) }} ქულა</span>
+          </div>
+
+          <p class="review-question-text">{{ question.question }}</p>
+
+          <div class="review-answers">
+            <div class="answer-row">
+              <span class="answer-label">თქვენი პასუხი:</span>
+              <span class="answer-value user-answer"
+                    [class.wrong]="!isCorrectAnswer(i) && isAnswered(i)">
+                {{ getUserAnswerText(i) }}
+              </span>
+            </div>
+            <div class="answer-row" *ngIf="!isCorrectAnswer(i)">
+              <span class="answer-label">სწორი პასუხი:</span>
+              <span class="answer-value correct-answer">{{ getCorrectAnswerText(i) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
